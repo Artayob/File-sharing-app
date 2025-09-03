@@ -2,20 +2,16 @@ import streamlit as st
 import socket
 import os
 
+PORT = 5050  # Use a less common port to avoid conflicts
 BUFFER_SIZE = 1024
-PORT = 5001
 
-def send_file_ui():
-    st.subheader("Send a File")
-    file = st.file_uploader("Choose a file to send", type=None)
-    receiver_ip = st.text_input("Receiver IP Address", "127.0.0.1")
-
-    if st.button("Send File") and file and receiver_ip:
+def send_file(file, receiver_ip):
+    try:
         filename = file.name
         filepath = os.path.join("temp", filename)
         os.makedirs("temp", exist_ok=True)
         with open(filepath, "wb") as f:
-            f.write(file.read())
+            f.write(file.getbuffer())
 
         filesize = os.path.getsize(filepath)
         s = socket.socket()
@@ -33,13 +29,13 @@ def send_file_ui():
 
         conn.close()
         s.close()
-        st.success("File sent successfully!")
+        st.success("✅ File sent successfully!")
 
-def receive_file_ui():
-    st.subheader(" Receive a File")
-    sender_ip = st.text_input("Sender IP Address", "127.0.0.1")
+    except Exception as e:
+        st.error(f"Error sending file: {e}")
 
-    if st.button("Receive File") and sender_ip:
+def receive_file(sender_ip):
+    try:
         s = socket.socket()
         s.connect((sender_ip, PORT))
 
@@ -60,16 +56,25 @@ def receive_file_ui():
                 received += len(chunk)
 
         s.close()
-        st.success(f"File received and saved as: {save_path}")
+        st.success(f"✅ File received and saved as: {save_path}")
+
+    except Exception as e:
+        st.error(f"Error receiving file: {e}")
 
 def main():
-    st.title("File Sharing App")
+    st.title("🔗 Local File Sharing App")
     mode = st.radio("Choose Mode", ["Send", "Receive"])
 
     if mode == "Send":
-        send_file_ui()
+        file = st.file_uploader("Choose a file to send")
+        receiver_ip = st.text_input("Receiver IP Address", "127.0.0.1")
+        if st.button("Send File") and file and receiver_ip:
+            send_file(file, receiver_ip)
+
     else:
-        receive_file_ui()
+        sender_ip = st.text_input("Sender IP Address", "127.0.0.1")
+        if st.button("Receive File") and sender_ip:
+            receive_file(sender_ip)
 
 if __name__ == "__main__":
     main()
